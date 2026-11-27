@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "733971700450",
+    "project_id": "clothing-shop-app-52dba",
+    "storage_bucket": "clothing-shop-app-52dba.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:733971700450:android:0738f7180564f691735cbb",
+        "android_client_info": {
+          "package_name": "com.example.clothing_shop_app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyD9nQykXe5kOdSHj1numuuV9H2FfNJAhOA"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

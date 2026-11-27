@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import '../../providers/auth_provider.dart';
+import '../../utils/validators.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -10,14 +13,23 @@ class ProfileScreen extends StatefulWidget {
 class _ProfileScreenState extends State<ProfileScreen> {
   final _formKey = GlobalKey<FormState>();
 
-  final TextEditingController _nameController =
-  TextEditingController(text: "Nguyễn Lưu Đình Thiện");
+  late final TextEditingController _nameController;
+  late final TextEditingController _emailController;
+  final TextEditingController _phoneController = TextEditingController();
 
-  final TextEditingController _emailController =
-  TextEditingController(text: "dinhthien@gmail.com");
+  bool _isSaving = false;
 
-  final TextEditingController _phoneController =
-  TextEditingController(text: "0123456789");
+  @override
+  void initState() {
+    super.initState();
+
+    final auth = context.read<AuthProvider>();
+
+    _nameController = TextEditingController(text: auth.userName ?? '');
+    _emailController = TextEditingController(text: auth.userEmail ?? '');
+    // TODO: nếu AuthProvider có field phone (đọc từ Firestore doc "users"),
+    // load vào đây. Hiện tại phone chưa được lưu/đọc ở đâu.
+  }
 
   @override
   void dispose() {
@@ -27,16 +39,40 @@ class _ProfileScreenState extends State<ProfileScreen> {
     super.dispose();
   }
 
-  void _saveProfile() {
+  Future<void> _saveProfile() async {
     if (!_formKey.currentState!.validate()) return;
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text("Cập nhật thông tin thành công"),
-      ),
-    );
+    setState(() => _isSaving = true);
 
-    Navigator.pop(context);
+    try {
+      await context.read<AuthProvider>().updateUserName(
+        _nameController.text.trim(),
+      );
+
+      // TODO: lưu số điện thoại vào Firestore users/{uid}
+      // await context.read<AuthProvider>().updatePhone(_phoneController.text.trim());
+
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text("Cập nhật thông tin thành công"),
+          backgroundColor: Colors.black,
+        ),
+      );
+
+      Navigator.pop(context);
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text("Cập nhật thất bại, vui lòng thử lại"),
+          backgroundColor: Colors.red,
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _isSaving = false);
+    }
   }
 
   @override
@@ -50,20 +86,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
         padding: const EdgeInsets.all(20),
         child: Form(
           key: _formKey,
+          autovalidateMode: AutovalidateMode.onUserInteraction,
           child: Column(
             children: [
               const CircleAvatar(
                 radius: 50,
                 backgroundColor: Colors.blue,
-                child: Icon(
-                  Icons.person,
-                  size: 50,
-                  color: Colors.white,
-                ),
+                child: Icon(Icons.person, size: 50, color: Colors.white),
               ),
-
               const SizedBox(height: 30),
-
               TextFormField(
                 controller: _nameController,
                 decoration: const InputDecoration(
@@ -71,39 +102,20 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   prefixIcon: Icon(Icons.person_outline),
                   border: OutlineInputBorder(),
                 ),
-                validator: (value) {
-                  if (value == null || value.isEmpty) {
-                    return "Vui lòng nhập họ tên";
-                  }
-                  return null;
-                },
+                validator: (value) =>
+                    Validators.requiredText(value, message: "Vui lòng nhập họ tên"),
               ),
-
               const SizedBox(height: 20),
-
               TextFormField(
                 controller: _emailController,
-                keyboardType: TextInputType.emailAddress,
+                enabled: false,
                 decoration: const InputDecoration(
                   labelText: "Email",
                   prefixIcon: Icon(Icons.email_outlined),
                   border: OutlineInputBorder(),
                 ),
-                validator: (value) {
-                  if (value == null || value.isEmpty) {
-                    return "Vui lòng nhập email";
-                  }
-
-                  if (!value.contains("@")) {
-                    return "Email không hợp lệ";
-                  }
-
-                  return null;
-                },
               ),
-
               const SizedBox(height: 20),
-
               TextFormField(
                 controller: _phoneController,
                 keyboardType: TextInputType.phone,
@@ -112,27 +124,25 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   prefixIcon: Icon(Icons.phone_outlined),
                   border: OutlineInputBorder(),
                 ),
-                validator: (value) {
-                  if (value == null || value.isEmpty) {
-                    return "Vui lòng nhập số điện thoại";
-                  }
-
-                  return null;
-                },
+                validator: Validators.phone,
               ),
-
               const SizedBox(height: 35),
-
               SizedBox(
                 width: double.infinity,
                 height: 50,
                 child: ElevatedButton.icon(
-                  onPressed: _saveProfile,
-                  icon: const Icon(Icons.save),
-                  label: const Text(
-                    "Lưu thay đổi",
-                    style: TextStyle(fontSize: 16),
-                  ),
+                  onPressed: _isSaving ? null : _saveProfile,
+                  icon: _isSaving
+                      ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: Colors.white,
+                    ),
+                  )
+                      : const Icon(Icons.save),
+                  label: const Text("Lưu thay đổi", style: TextStyle(fontSize: 16)),
                 ),
               ),
             ],

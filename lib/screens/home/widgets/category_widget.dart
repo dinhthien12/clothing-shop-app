@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '../../screens/category/category_screen.dart';
+import '../../category/category_screen.dart';
 
 class CategoryWidget extends StatelessWidget {
   const CategoryWidget({super.key});

@@ -1,4 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import 'package:firebase_auth/firebase_auth.dart' as firebase_auth;
+import '../../providers/auth_provider.dart';
+import '../../utils/validators.dart';
 
 class ForgotPasswordScreen extends StatefulWidget {
   const ForgotPasswordScreen({super.key});
@@ -18,29 +22,91 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
     super.dispose();
   }
 
-  void _handleResetPassword() async {
-    if (_formKey.currentState!.validate()) {
-      FocusScope.of(context).unfocus();
-      setState(() => _isLoading = true);
+  Future<void> _handleResetPassword() async {
+    if (!_formKey.currentState!.validate()) return;
 
-      // Giả lập gọi API gửi email
-      await Future.delayed(const Duration(seconds: 2));
+    FocusScope.of(context).unfocus();
+
+    setState(() {
+      _isLoading = true;
+    });
+
+    // Thông báo thành công dùng chung cho mọi trường hợp,
+    // tránh lộ thông tin email đã đăng ký hay chưa (email enumeration)
+    const successMessage =
+        'Nếu email này đã đăng ký, chúng tôi đã gửi hướng dẫn đặt lại mật khẩu. Vui lòng kiểm tra hộp thư.';
+
+    try {
+      await context.read<AuthProvider>().forgotPassword(
+        _emailController.text.trim(),
+      );
 
       if (!mounted) return;
-      setState(() => _isLoading = false);
 
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text(
-            'Đã gửi mã khôi phục! Vui lòng kiểm tra email của bạn.',
-          ),
+          content: Text(successMessage),
           backgroundColor: Colors.black,
-          duration: Duration(seconds: 3),
         ),
       );
 
-      // Gửi xong tự động quay lại
       Navigator.pop(context);
+    } on firebase_auth.FirebaseAuthException catch (e) {
+      if (!mounted) return;
+
+      // user-not-found: vẫn coi như thành công về mặt hiển thị,
+      // không tiết lộ email có tồn tại trong hệ thống hay không
+      if (e.code == 'user-not-found') {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(successMessage),
+            backgroundColor: Colors.black,
+          ),
+        );
+        Navigator.pop(context);
+        return;
+      }
+
+      String message;
+
+      switch (e.code) {
+        case 'invalid-email':
+          message = 'Email không hợp lệ';
+          break;
+
+        case 'network-request-failed':
+          message = 'Không có kết nối Internet';
+          break;
+
+        case 'too-many-requests':
+          message = 'Bạn thử quá nhiều lần. Vui lòng thử lại sau';
+          break;
+
+        default:
+          message = e.message ?? 'Không thể gửi email đặt lại mật khẩu';
+      }
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(message),
+          backgroundColor: Colors.red,
+        ),
+      );
+    } catch (_) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Có lỗi xảy ra, vui lòng thử lại'),
+          backgroundColor: Colors.red,
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+        });
+      }
     }
   }
 
@@ -61,6 +127,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
           padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 16.0),
           child: Form(
             key: _formKey,
+            autovalidateMode: AutovalidateMode.onUserInteraction,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -92,6 +159,10 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                 TextFormField(
                   controller: _emailController,
                   keyboardType: TextInputType.emailAddress,
+                  enabled: !_isLoading,
+                  textInputAction: TextInputAction.done,
+                  autofillHints: const [AutofillHints.email],
+                  onFieldSubmitted: (_) => _handleResetPassword(),
                   cursorColor: Colors.black,
                   decoration: InputDecoration(
                     labelText: 'Email của bạn',
@@ -111,15 +182,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                       borderRadius: BorderRadius.circular(12),
                     ),
                   ),
-                  validator: (value) {
-                    if (value == null || value.isEmpty)
-                      return 'Vui lòng nhập email';
-                    if (!RegExp(
-                      r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$',
-                    ).hasMatch(value))
-                      return 'Email không hợp lệ';
-                    return null;
-                  },
+                  validator: Validators.email,
                 ),
                 const SizedBox(height: 32),
 

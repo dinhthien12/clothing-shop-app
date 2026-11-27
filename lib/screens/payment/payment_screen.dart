@@ -2,15 +2,18 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart'; // Đã thêm import Provider
 import '../../providers/cart_provider.dart'; // Đã thêm import CartProvider
 import '../order/my_order_screen.dart';
+import '../../utils/formatter.dart';
 
 class PaymentScreen extends StatelessWidget {
   final double totalAmount;
   final String orderId;
+  final bool clearFromCart;
 
   const PaymentScreen({
     super.key,
     required this.totalAmount,
     required this.orderId,
+    this.clearFromCart = true, // mặc định true để không phá luồng cũ nếu còn nơi khác gọi
   });
 
   @override
@@ -104,7 +107,7 @@ class PaymentScreen extends StatelessWidget {
                   const Divider(height: 24),
                   _buildDetailRow(
                     'Số tiền:',
-                    '${totalAmount.toInt()} VNĐ',
+                    formatCurrency(totalAmount),
                     isBold: true,
                     color: Colors.red,
                   ),
@@ -120,8 +123,10 @@ class PaymentScreen extends StatelessWidget {
               height: 55,
               child: ElevatedButton(
                 onPressed: () {
-                  // 1. XÓA SẠCH GIỎ HÀNG
-                  Provider.of<CartProvider>(context, listen: false).clear();
+                  // Chỉ xóa các sản phẩm ĐÃ CHỌN khỏi giỏ, và chỉ khi đơn hàng này đến từ giỏ hàng
+                  if (clearFromCart) {
+                    Provider.of<CartProvider>(context, listen: false).removeSelectedItems();
+                  }
 
                   ScaffoldMessenger.of(context).showSnackBar(
                     const SnackBar(
@@ -130,13 +135,13 @@ class PaymentScreen extends StatelessWidget {
                     ),
                   );
 
-                  // 2. CHUYỂN HƯỚNG VỀ TRANG ĐƠN HÀNG
                   Navigator.pushAndRemoveUntil(
                     context,
                     MaterialPageRoute(builder: (_) => const MyOrdersScreen()),
                         (route) => route.isFirst,
                   );
                 },
+
                 style: ElevatedButton.styleFrom(
                   backgroundColor: Colors.black,
                   shape: RoundedRectangleBorder(

@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import '../../models/product.dart';
-import '../../services/api_service.dart';
+import '../../../models/product.dart';
+import '../../../services/api_service.dart';
 import 'banner_widget.dart';
 import 'category_widget.dart';
 import 'product_grid.dart';

@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '../../models/message.dart';
+import '../../../models/message.dart';
 
 class MessageBubble extends StatelessWidget {
   final Message message;
@@ -9,7 +9,9 @@ class MessageBubble extends StatelessWidget {
     required this.message,
   });
 
-  String _formatTime(DateTime time) {
+  String _formatTime(DateTime? time) {
+    if (time == null) return "Đang gửi...";
+
     final hour = time.hour.toString().padLeft(2, '0');
     final minute = time.minute.toString().padLeft(2, '0');
     return "$hour:$minute";
@@ -18,8 +20,7 @@ class MessageBubble extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Align(
-      alignment:
-      message.isMe ? Alignment.centerRight : Alignment.centerLeft,
+      alignment: message.isMe ? Alignment.centerRight : Alignment.centerLeft,
       child: Padding(
         padding: const EdgeInsets.symmetric(
           horizontal: 12,
@@ -39,23 +40,20 @@ class MessageBubble extends StatelessWidget {
                 vertical: 10,
               ),
               decoration: BoxDecoration(
-                color: message.isMe
-                    ? Colors.blue
-                    : Colors.grey.shade200,
+                color: message.isMe ? Colors.blue : Colors.grey.shade200,
                 borderRadius: BorderRadius.circular(16),
               ),
               child: Text(
                 message.text,
                 style: TextStyle(
-                  color:
-                  message.isMe ? Colors.white : Colors.black87,
+                  color: message.isMe ? Colors.white : Colors.black87,
                   fontSize: 15,
                 ),
               ),
             ),
             const SizedBox(height: 3),
             Text(
-              _formatTime(message.time),
+              _formatTime(message.createdAt),
               style: const TextStyle(
                 fontSize: 11,
                 color: Colors.grey,

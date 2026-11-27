@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../models/product.dart';
 import '../../../services/api_service.dart';
-import 'category_product_card.dart';
+import 'widgets/category_product_card.dart';
 
 class CategoryGrid extends StatelessWidget {
   final String categoryId;

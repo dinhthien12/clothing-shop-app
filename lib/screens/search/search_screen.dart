@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../models/product.dart';
 import '../../services/api_service.dart';
 import '../product/product_detail_screen.dart';
+import '../../utils/formatter.dart';
 
 class SearchScreen extends StatefulWidget {
   const SearchScreen({super.key});
@@ -212,7 +213,7 @@ class _SearchScreenState extends State<SearchScreen> {
             child: product.image.isNotEmpty
                 ? ClipRRect(
               borderRadius: BorderRadius.circular(8),
-              child: Image.network(
+              child: Image.asset(
                 product.image,
                 fit: BoxFit.cover,
                 errorBuilder: (context, error, stackTrace) =>
@@ -222,7 +223,7 @@ class _SearchScreenState extends State<SearchScreen> {
                 : const Icon(Icons.image, color: Colors.grey),
           ),
           title: Text(product.name),
-          subtitle: Text("${product.price} đ"),
+          subtitle: Text(formatCurrency(product.price)),
           trailing: const Icon(Icons.north_west, size: 16, color: Colors.grey),
           onTap: () => _selectSuggestion(product),
         );
@@ -278,7 +279,7 @@ class _SearchScreenState extends State<SearchScreen> {
                         width: double.infinity,
                         color: const Color(0xFFEFEFEF),
                         child: product.image.isNotEmpty
-                            ? Image.network(
+                            ? Image.asset(
                           product.image,
                           fit: BoxFit.cover,
                           errorBuilder: (context, error, stackTrace) =>
@@ -307,7 +308,7 @@ class _SearchScreenState extends State<SearchScreen> {
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          "${product.price} đ",
+                          formatCurrency(product.price),
                           style: const TextStyle(
                             color: Colors.blue,
                             fontWeight: FontWeight.w600,

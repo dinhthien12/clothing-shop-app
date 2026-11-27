@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import '../../../models/product.dart';
-import '../product/product_detail_screen.dart';
+import '../../../../models/product.dart';
+import '../../product/product_detail_screen.dart';
 
 class CategoryProductCard extends StatelessWidget {
   final Product product;

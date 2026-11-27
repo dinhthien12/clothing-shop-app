@@ -1,243 +1,223 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-
 import '../../providers/auth_provider.dart';
-import '../chat/chat_screen.dart';
+import '../../providers/cart_provider.dart';
 import '../login/login_screen.dart';
-import 'order_screen.dart';
 import 'address_screen.dart';
+import '../order/my_order_screen.dart';
 import 'setting_screen.dart';
-import 'about_screen.dart';
+import 'profile_screen.dart';
 
 class AccountScreen extends StatelessWidget {
   const AccountScreen({super.key});
 
+  Future<void> _handleLogout(BuildContext context) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (_) => AlertDialog(
+        title: const Text("Đăng xuất"),
+        content: const Text("Bạn có chắc muốn đăng xuất?"),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text("Hủy"),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text("Đăng xuất", style: TextStyle(color: Colors.red)),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true) return;
+    if (!context.mounted) return;
+
+    // Chỉ gỡ giỏ hàng khỏi bộ nhớ cục bộ, KHÔNG xóa dữ liệu trên Firestore
+    // (để lần sau đăng nhập lại, giỏ hàng vẫn còn)
+    context.read<CartProvider>().detachUser();
+    await context.read<AuthProvider>().logout();
+  }
+
   @override
   Widget build(BuildContext context) {
     final authProvider = context.watch<AuthProvider>();
+
+    final menuItems = [
+      {
+        "icon": Icons.person_outline,
+        "label": "Thông tin cá nhân",
+        "onTap": (BuildContext ctx) {
+          Navigator.push(
+            ctx,
+            MaterialPageRoute(builder: (_) => const ProfileScreen()),
+          );
+        },
+      },
+      {
+        "icon": Icons.receipt_long_outlined,
+        "label": "Đơn hàng của tôi",
+        "onTap": (BuildContext ctx) {
+          Navigator.push(
+            ctx,
+            MaterialPageRoute(builder: (_) => const MyOrdersScreen()),
+          );
+        },
+      },
+      {
+        "icon": Icons.location_on_outlined,
+        "label": "Địa chỉ giao hàng",
+        "onTap": (BuildContext ctx) {
+          Navigator.push(
+            ctx,
+            MaterialPageRoute(builder: (_) => const AddressScreen()),
+          );
+        },
+      },
+      {
+        "icon": Icons.payment_outlined,
+        "label": "Phương thức thanh toán",
+        "onTap": (BuildContext ctx) {
+          // TODO: chưa có màn hình quản lý phương thức thanh toán
+        },
+      },
+      {
+        "icon": Icons.notifications_outlined,
+        "label": "Thông báo",
+        "onTap": (BuildContext ctx) {
+          // TODO: chưa có màn hình thông báo
+        },
+      },
+      {
+        "icon": Icons.settings_outlined,
+        "label": "Cài đặt",
+        "onTap": (BuildContext ctx) {
+          Navigator.push(
+            ctx,
+            MaterialPageRoute(builder: (_) => const SettingScreen()),
+          );
+        },
+      },
+    ];
+
     return Scaffold(
       appBar: AppBar(
         title: const Text("Tài khoản"),
         centerTitle: true,
       ),
-      backgroundColor: const Color(0xfff5f5f5),
       body: ListView(
         children: [
-          ///================ HEADER ==================
-          Container(
-            color: Colors.white,
-            padding: const EdgeInsets.all(20),
-            child: Row(
-              children: [
-                CircleAvatar(
-                  radius: 35,
-                  backgroundColor:
-                  authProvider.isLoggedIn ? Colors.blue : Colors.grey,
-                  child: const Icon(
-                    Icons.person,
-                    size: 35,
-                    color: Colors.white,
+          InkWell(
+            onTap: authProvider.isLoggedIn
+                ? () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const ProfileScreen()),
+              );
+            }
+                : null,
+            child: Container(
+              padding: const EdgeInsets.all(20),
+              color: Colors.white,
+              child: Row(
+                children: [
+                  const CircleAvatar(
+                    radius: 32,
+                    backgroundColor: Colors.blue,
+                    child: Icon(Icons.person, color: Colors.white, size: 32),
                   ),
-                ),
-
-                const SizedBox(width: 15),
-
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        authProvider.isLoggedIn
-                            ? (authProvider.userName ?? "Khách hàng")
-                            : "Chưa đăng nhập",
-                        style: const TextStyle(
-                          fontSize: 22,
-                          fontWeight: FontWeight.bold,
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          authProvider.isLoggedIn
+                              ? (authProvider.userName ?? "Khách hàng")
+                              : "Chưa đăng nhập",
+                          style: const TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.bold,
+                          ),
                         ),
-                      ),
-
-                      const SizedBox(height: 5),
-
-                      authProvider.isLoggedIn
-                          ? Text(
-                        authProvider.userEmail ?? "",
-                        style: const TextStyle(
-                          color: Colors.grey,
-                          fontSize: 15,
-                        ),
-                      )
-                          : TextButton(
-                        style: TextButton.styleFrom(
-                          padding: EdgeInsets.zero,
-                          minimumSize: Size.zero,
-                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                        ),
-                        onPressed: () {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) => const LoginScreen(),
+                        if (authProvider.isLoggedIn &&
+                            authProvider.userEmail != null) ...[
+                          const SizedBox(height: 2),
+                          Text(
+                            authProvider.userEmail!,
+                            style: const TextStyle(
+                              fontSize: 13,
+                              color: Colors.grey,
                             ),
-                          );
-                        },
-                        child: const Text(
-                          "Đăng nhập ngay",
-                          style: TextStyle(fontSize: 15),
-                        ),
-                      ),
-                    ],
+                          ),
+                        ],
+                        const SizedBox(height: 4),
+                        if (!authProvider.isLoggedIn)
+                          TextButton(
+                            style: TextButton.styleFrom(
+                              padding: EdgeInsets.zero,
+                              alignment: Alignment.centerLeft,
+                            ),
+                            onPressed: () {
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (context) => const LoginScreen(),
+                                ),
+                              );
+                            },
+                            child: const Text("Đăng nhập ngay"),
+                          ),
+                      ],
+                    ),
                   ),
+                  if (authProvider.isLoggedIn)
+                    const Icon(Icons.chevron_right, color: Colors.grey),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 10),
+          ...menuItems.map(
+                (item) => Column(
+              children: [
+                ListTile(
+                  leading: Icon(item["icon"] as IconData),
+                  title: Text(item["label"] as String),
+                  trailing: const Icon(Icons.chevron_right),
+                  tileColor: Colors.white,
+                  onTap: () {
+                    if (!authProvider.isLoggedIn) {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(builder: (_) => const LoginScreen()),
+                      );
+                      return;
+                    }
+                    final onTap = item["onTap"] as void Function(BuildContext);
+                    onTap(context);
+                  },
                 ),
+                const Divider(height: 1),
               ],
             ),
           ),
-
-          const SizedBox(height: 12),
-
-          ///================ ĐƠN HÀNG ==================
-          _menuItem(
-            context,
-            icon: Icons.inventory_2_outlined,
-            title: "Đơn hàng của tôi",
-            onTap: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (_) => const OrderScreen(),
+          if (authProvider.isLoggedIn)
+            Column(
+              children: [
+                ListTile(
+                  leading: const Icon(Icons.logout, color: Colors.red),
+                  title: const Text(
+                    "Đăng xuất",
+                    style: TextStyle(color: Colors.red),
+                  ),
+                  tileColor: Colors.white,
+                  onTap: () => _handleLogout(context),
                 ),
-              );
-            },
-          ),
-
-          ///================ ĐỊA CHỈ ==================
-          _menuItem(
-            context,
-            icon: Icons.location_on_outlined,
-            title: "Địa chỉ giao hàng",
-            onTap: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (_) => const AddressScreen(),
-                ),
-              );
-            },
-          ),
-
-          ///================ CHAT ==================
-          _menuItem(
-            context,
-            icon: Icons.chat_bubble_outline,
-            title: "Chat với Shop",
-            onTap: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (_) => const ChatScreen(),
-                ),
-              );
-            },
-          ),
-
-          ///================ CÀI ĐẶT ==================
-          _menuItem(
-            context,
-            icon: Icons.settings_outlined,
-            title: "Cài đặt",
-            onTap: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (_) => const SettingScreen(),
-                ),
-              );
-            },
-          ),
-
-          ///================ GIỚI THIỆU ==================
-          _menuItem(
-            context,
-            icon: Icons.info_outline,
-            title: "Giới thiệu ứng dụng",
-            onTap: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (_) => const AboutScreen(),
-                ),
-              );
-            },
-          ),
-
-          const SizedBox(height: 15),
-
-          ///================ ĐĂNG XUẤT ==================
-          _menuItem(
-            context,
-            icon: Icons.logout,
-            title: "Đăng xuất",
-            color: Colors.red,
-            onTap: () async {
-              final result = await showDialog(
-                context: context,
-                builder: (context) {
-                  return AlertDialog(
-                    title: const Text("Đăng xuất"),
-                    content: const Text(
-                      "Bạn có chắc muốn đăng xuất không?",
-                    ),
-                    actions: [
-                      TextButton(
-                        onPressed: () {
-                          Navigator.pop(context);
-                        },
-                        child: const Text("Hủy"),
-                      ),
-                      ElevatedButton(
-                        onPressed: () {
-                          Navigator.pop(context, true);
-                        },
-                        child: const Text("Đăng xuất"),
-                      ),
-                    ],
-                  );
-                },
-              );
-
-              if (result == true) {
-                authProvider.logout();
-              }
-            },
-          ),
+                const Divider(height: 1),
+              ],
+            ),
         ],
-      ),
-    );
-  }
-
-  Widget _menuItem(
-      BuildContext context, {
-        required IconData icon,
-        required String title,
-        required VoidCallback onTap,
-        Color color = Colors.black87,
-      }) {
-    return Card(
-      margin: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-      elevation: 0,
-      child: ListTile(
-        leading: Icon(
-          icon,
-          color: color,
-        ),
-        title: Text(
-          title,
-          style: TextStyle(
-            color: color,
-            fontSize: 17,
-          ),
-        ),
-        trailing: const Icon(Icons.chevron_right),
-        onTap: onTap,
       ),
     );
   }

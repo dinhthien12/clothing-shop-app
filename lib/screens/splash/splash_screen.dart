@@ -11,7 +11,7 @@ class SplashScreen extends StatefulWidget {
 class _SplashScreenState extends State<SplashScreen>
     with SingleTickerProviderStateMixin {
 
-  // Thêm Animation để logo phóng to/nhỏ nhìn xịn sò hơn
+  // Thêm Animation để logo phóng to/nhỏ
   late AnimationController _animationController;
   late Animation<double> _animation;
 

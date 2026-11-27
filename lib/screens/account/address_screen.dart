@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 
 class AddressScreen extends StatefulWidget {
   const AddressScreen({super.key});
@@ -8,15 +10,12 @@ class AddressScreen extends StatefulWidget {
 }
 
 class _AddressScreenState extends State<AddressScreen> {
-  final List<Map<String, String>> _addresses = [
-    {
-      "name": "Nguyễn Lưu Đình Thiện",
-      "phone": "0123456789",
-      "address": "123 Nguyễn Huệ, Quận 1, TP.HCM",
-    }
-  ];
+  final FirebaseAuth _auth = FirebaseAuth.instance;
+  final FirebaseFirestore _firestore = FirebaseFirestore.instance;
 
-  void _showAddDialog() {
+  User? get currentUser => _auth.currentUser;
+
+  Future<void> _showAddDialog() async {
     final nameController = TextEditingController();
     final phoneController = TextEditingController();
     final addressController = TextEditingController();
@@ -56,39 +55,58 @@ class _AddressScreenState extends State<AddressScreen> {
           ),
           actions: [
             TextButton(
-              onPressed: () => Navigator.pop(context),
+              onPressed: () {
+                Navigator.pop(context);
+              },
               child: const Text("Hủy"),
             ),
             ElevatedButton(
-              onPressed: () {
+              onPressed: () async {
                 if (nameController.text.isEmpty ||
                     phoneController.text.isEmpty ||
                     addressController.text.isEmpty) {
                   return;
                 }
 
-                setState(() {
-                  _addresses.add({
-                    "name": nameController.text,
-                    "phone": phoneController.text,
-                    "address": addressController.text,
-                  });
+                if (currentUser == null) return;
+
+                await _firestore
+                    .collection("users")
+                    .doc(currentUser!.uid)
+                    .collection("addresses")
+                    .add({
+                  "name": nameController.text.trim(),
+                  "phone": phoneController.text.trim(),
+                  "address": addressController.text.trim(),
+                  "createdAt": Timestamp.now(),
                 });
 
+                if (!mounted) return;
                 Navigator.pop(context);
+
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text("Thêm địa chỉ thành công"),
+                  ),
+                );
               },
               child: const Text("Lưu"),
-            ),
+            )
           ],
         );
       },
     );
   }
 
-  void _deleteAddress(int index) {
-    setState(() {
-      _addresses.removeAt(index);
-    });
+  Future<void> _deleteAddress(String id) async {
+    if (currentUser == null) return;
+
+    await _firestore
+        .collection("users")
+        .doc(currentUser!.uid)
+        .collection("addresses")
+        .doc(id)
+        .delete();
 
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
@@ -99,61 +117,109 @@ class _AddressScreenState extends State<AddressScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (currentUser == null) {
+      return const Scaffold(
+        body: Center(
+          child: Text(
+            "Vui lòng đăng nhập",
+          ),
+        ),
+      );
+    }
+
     return Scaffold(
       appBar: AppBar(
-        title: const Text("Địa chỉ giao hàng"),
+        title: const Text(
+          "Địa chỉ giao hàng",
+        ),
         centerTitle: true,
       ),
-      body: _addresses.isEmpty
-          ? const Center(
-        child: Text(
-          "Chưa có địa chỉ nào",
-          style: TextStyle(fontSize: 18),
-        ),
-      )
-          : ListView.builder(
-        padding: const EdgeInsets.all(12),
-        itemCount: _addresses.length,
-        itemBuilder: (context, index) {
-          final item = _addresses[index];
+      body: StreamBuilder<QuerySnapshot>(
+        stream: _firestore
+            .collection("users")
+            .doc(currentUser!.uid)
+            .collection("addresses")
+            .orderBy("createdAt", descending: true)
+            .snapshots(),
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return const Center(
+              child: CircularProgressIndicator(),
+            );
+          }
 
-          return Card(
-            margin: const EdgeInsets.only(bottom: 12),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: ListTile(
-              leading: const CircleAvatar(
-                child: Icon(Icons.location_on),
-              ),
-              title: Text(
-                item["name"]!,
-                style: const TextStyle(
-                  fontWeight: FontWeight.bold,
+          if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
+            return const Center(
+              child: Text(
+                "Chưa có địa chỉ nào",
+                style: TextStyle(
+                  fontSize: 18,
                 ),
               ),
-              subtitle: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(item["phone"]!),
-                  const SizedBox(height: 4),
-                  Text(item["address"]!),
-                ],
-              ),
-              trailing: IconButton(
-                icon: const Icon(
-                  Icons.delete,
-                  color: Colors.red,
+            );
+          }
+
+          final addresses = snapshot.data!.docs;
+
+          return ListView.builder(
+            padding: const EdgeInsets.all(12),
+            itemCount: addresses.length,
+            itemBuilder: (context, index) {
+              final data = addresses[index];
+
+              return Card(
+                margin: const EdgeInsets.only(bottom: 12),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
                 ),
-                onPressed: () => _deleteAddress(index),
-              ),
-            ),
+                child: ListTile(
+                  leading: const CircleAvatar(
+                    child: Icon(
+                      Icons.location_on,
+                    ),
+                  ),
+                  title: Text(
+                    data["name"],
+                    style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  subtitle: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        data["phone"],
+                      ),
+                      const SizedBox(
+                        height: 4,
+                      ),
+                      Text(
+                        data["address"],
+                      ),
+                    ],
+                  ),
+                  trailing: IconButton(
+                    icon: const Icon(
+                      Icons.delete,
+                      color: Colors.red,
+                    ),
+                    onPressed: () {
+                      _deleteAddress(
+                        data.id,
+                      );
+                    },
+                  ),
+                ),
+              );
+            },
           );
         },
       ),
       floatingActionButton: FloatingActionButton(
         onPressed: _showAddDialog,
-        child: const Icon(Icons.add),
+        child: const Icon(
+          Icons.add,
+        ),
       ),
     );
   }

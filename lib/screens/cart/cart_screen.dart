@@ -3,9 +3,8 @@ import 'package:provider/provider.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/cart_provider.dart';
 import '../login/login_screen.dart';
-
 import '../payment/checkout_screen.dart';
-
+import '../../utils/formatter.dart';
 class CartScreen extends StatelessWidget {
   const CartScreen({super.key});
 
@@ -19,7 +18,7 @@ class CartScreen extends StatelessWidget {
         title: const Text("Giỏ hàng"),
         centerTitle: true,
         actions: [
-          // ĐÃ THÊM: checkbox "Tất cả" để chọn/bỏ chọn toàn bộ giỏ hàng
+          // Checkbox "Tất cả" để chọn/bỏ chọn toàn bộ giỏ hàng
           if (authProvider.isLoggedIn && !cartProvider.isEmpty)
             Row(
               children: [
@@ -58,7 +57,7 @@ class CartScreen extends StatelessWidget {
                   Checkbox(
                     value: item.selected,
                     onChanged: (_) {
-                      cartProvider.toggleSelect(item.name, item.color);
+                      cartProvider.toggleSelect(item.name, item.color, item.size);
                     },
                   ),
 
@@ -103,10 +102,20 @@ class CartScreen extends StatelessWidget {
                           ),
                         ),
 
+                        const SizedBox(height: 2),
+
+                        Text(
+                          "Size: ${item.size.isEmpty ? 'Mặc định' : item.size}",
+                          style: const TextStyle(
+                            color: Colors.grey,
+                            fontSize: 13,
+                          ),
+                        ),
+
                         const SizedBox(height: 4),
 
                         Text(
-                          "${item.price} đ",
+                          formatCurrency(item.price),
                           style: const TextStyle(
                             fontWeight: FontWeight.w600,
                           ),
@@ -120,6 +129,7 @@ class CartScreen extends StatelessWidget {
                               onTap: () => cartProvider.decreaseQuantity(
                                 item.name,
                                 item.color,
+                                item.size,
                               ),
                               child: const Icon(
                                 Icons.remove_circle_outline,
@@ -142,6 +152,7 @@ class CartScreen extends StatelessWidget {
                               onTap: () => cartProvider.increaseQuantity(
                                 item.name,
                                 item.color,
+                                item.size,
                               ),
                               child: const Icon(
                                 Icons.add_circle_outline,
@@ -156,8 +167,11 @@ class CartScreen extends StatelessWidget {
                   ),
 
                   IconButton(
-                    onPressed: () =>
-                        cartProvider.removeItem(item.name, item.color),
+                    onPressed: () => cartProvider.removeItem(
+                      item.name,
+                      item.color,
+                      item.size,
+                    ),
                     icon: const Icon(
                       Icons.delete_outline,
                       color: Colors.red,
@@ -189,14 +203,14 @@ class CartScreen extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // ĐÃ SỬA: nhãn tổng tiền ghi rõ là tổng của sản phẩm đã chọn
+                // Nhãn tổng tiền ghi rõ là tổng của sản phẩm đã chọn
                 Text(
                   "Tổng (${cartProvider.selectedCount} sản phẩm):",
                   style: const TextStyle(fontSize: 14, color: Colors.grey),
                 ),
                 Text(
-                  // ĐÃ SỬA: chỉ tính tổng tiền các sản phẩm đang được chọn
-                  "${cartProvider.selectedTotal} đ",
+                  // Chỉ tính tổng tiền các sản phẩm đang được chọn
+                  formatCurrency(cartProvider.selectedTotal),
                   style: const TextStyle(
                     fontSize: 18,
                     fontWeight: FontWeight.bold,
@@ -208,7 +222,7 @@ class CartScreen extends StatelessWidget {
             const Spacer(),
             ElevatedButton(
               onPressed: () {
-                // ĐÃ THÊM: chặn thanh toán nếu chưa chọn sản phẩm nào
+                // Chặn thanh toán nếu chưa chọn sản phẩm nào
                 if (cartProvider.selectedCount == 0) {
                   ScaffoldMessenger.of(context).showSnackBar(
                     const SnackBar(content: Text("Vui lòng chọn ít nhất 1 sản phẩm")),
@@ -216,10 +230,10 @@ class CartScreen extends StatelessWidget {
                   return;
                 }
 
-                // TẠO MÃ ĐƠN HÀNG NGẪU NHIÊN
+                // Tạo mã đơn hàng ngẫu nhiên
                 final orderId = 'KTK${DateTime.now().millisecondsSinceEpoch.toString().substring(9)}';
 
-                // ĐIỀU HƯỚNG SANG TRANG THANH TOÁN, chỉ mang theo tổng tiền sản phẩm đã chọn
+                // Điều hướng sang trang thanh toán, chỉ mang theo tổng tiền sản phẩm đã chọn
                 Navigator.push(
                   context,
                   MaterialPageRoute(

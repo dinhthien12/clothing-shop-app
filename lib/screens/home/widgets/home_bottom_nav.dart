@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import '../../screens/chat/chat_screen.dart';
-import '../../screens/account/account_screen.dart';
+import '../../chat/chat_screen.dart';
+import '../../account/account_screen.dart';
 
 class HomeBottomNav extends StatefulWidget {
   const HomeBottomNav({super.key});

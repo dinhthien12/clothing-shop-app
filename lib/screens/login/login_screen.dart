@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:firebase_auth/firebase_auth.dart' as firebase_auth;
+
 import '../../providers/auth_provider.dart';
 import '../home/home_screen.dart';
 
 import '../register/register_screen.dart';
-import 'forgot_password_screen.dart';
+import '../forgot_pasword/forgot_password_screen.dart';
+import '../../utils/validators.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -29,7 +32,6 @@ class _LoginScreenState extends State<LoginScreen> {
     super.dispose();
   }
 
-  // Giữ nguyên logic AuthProvider của bạn
   Future<void> _handleLogin() async {
     if (!_formKey.currentState!.validate()) return;
 
@@ -50,22 +52,61 @@ class _LoginScreenState extends State<LoginScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Đăng nhập thành công!'),
-          backgroundColor: Colors.black, // Đổi sang tone Đen
-          duration: Duration(seconds: 2),
+          backgroundColor: Colors.black,
         ),
       );
 
       Navigator.pushReplacement(
         context,
-        MaterialPageRoute(builder: (context) => const HomeScreen()),
+        MaterialPageRoute(
+          builder: (_) => const HomeScreen(),
+        ),
       );
-    } catch (e) {
+    } on firebase_auth.FirebaseAuthException catch (e) {
       if (!mounted) return;
+
+      String message;
+
+      switch (e.code) {
+        case 'invalid-email':
+          message = 'Email không hợp lệ';
+          break;
+
+        case 'invalid-credential':
+        case 'wrong-password':
+        case 'user-not-found':
+          message = 'Email hoặc mật khẩu không đúng';
+          break;
+
+        case 'user-disabled':
+          message = 'Tài khoản đã bị vô hiệu hóa';
+          break;
+
+        case 'too-many-requests':
+          message = 'Bạn thử quá nhiều lần. Vui lòng thử lại sau';
+          break;
+
+        case 'network-request-failed':
+          message = 'Không có kết nối Internet';
+          break;
+
+        default:
+          message = e.message ?? 'Đăng nhập thất bại';
+      }
+
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Đăng nhập thất bại: ${e.toString()}'),
+          content: Text(message),
           backgroundColor: Colors.red,
-          duration: const Duration(seconds: 2),
+        ),
+      );
+    } catch (_) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Có lỗi xảy ra, vui lòng thử lại'),
+          backgroundColor: Colors.red,
         ),
       );
     } finally {
@@ -87,11 +128,12 @@ class _LoginScreenState extends State<LoginScreen> {
             padding: const EdgeInsets.all(24.0),
             child: Form(
               key: _formKey,
+              autovalidateMode: AutovalidateMode.onUserInteraction,
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  // Logo 3D thể thao thay cho CircleAvatar cũ
+                  // Logo
                   Center(
                     child: Container(
                       width: 100,
@@ -112,6 +154,13 @@ class _LoginScreenState extends State<LoginScreen> {
                         child: Image.asset(
                           'assets/images/logo.png',
                           fit: BoxFit.cover,
+                          errorBuilder: (context, error, stackTrace) {
+                            return const Icon(
+                              Icons.storefront,
+                              color: Colors.white,
+                              size: 48,
+                            );
+                          },
                         ),
                       ),
                     ),
@@ -136,14 +185,15 @@ class _LoginScreenState extends State<LoginScreen> {
                   ),
                   const SizedBox(height: 40),
 
-                  // Ô nhập Email có hỗ trợ phím Enter
+                  // Ô nhập Email
                   TextFormField(
                     controller: _emailController,
                     keyboardType: TextInputType.emailAddress,
                     enabled: !_isLoading,
-                    textInputAction: TextInputAction.next, // Nút Next trên bàn phím
+                    textInputAction: TextInputAction.next,
+                    autofillHints: const [AutofillHints.email],
                     onFieldSubmitted: (_) {
-                      FocusScope.of(context).nextFocus(); // Enter tự nhảy xuống Pass
+                      FocusScope.of(context).nextFocus();
                     },
                     cursorColor: Colors.black,
                     decoration: InputDecoration(
@@ -158,22 +208,21 @@ class _LoginScreenState extends State<LoginScreen> {
                         borderRadius: BorderRadius.circular(12),
                       ),
                     ),
-                    validator: (value) {
-                      if (value == null || value.isEmpty) return 'Vui lòng nhập email';
-                      if (!RegExp(r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$').hasMatch(value)) return 'Email không hợp lệ';
-                      return null;
-                    },
+                    // Email
+                    validator: Validators.email,
+
                   ),
                   const SizedBox(height: 20),
 
-                  // Ô nhập Mật khẩu hỗ trợ phím Enter
+                  // Ô nhập Mật khẩu
                   TextFormField(
                     controller: _passwordController,
                     obscureText: _isObscure,
                     enabled: !_isLoading,
-                    textInputAction: TextInputAction.done, // Nút Done trên bàn phím
+                    textInputAction: TextInputAction.done,
+                    autofillHints: const [AutofillHints.password],
                     onFieldSubmitted: (_) {
-                      _handleLogin(); // Bấm Enter là kích hoạt hàm Đăng nhập luôn
+                      _handleLogin();
                     },
                     cursorColor: Colors.black,
                     decoration: InputDecoration(
@@ -195,15 +244,12 @@ class _LoginScreenState extends State<LoginScreen> {
                         borderRadius: BorderRadius.circular(12),
                       ),
                     ),
-                    validator: (value) {
-                      if (value == null || value.isEmpty) return 'Vui lòng nhập mật khẩu';
-                      if (value.length < 6) return 'Mật khẩu phải từ 6 ký tự trở lên';
-                      return null;
-                    },
+
+                    validator: Validators.passwordRequired,
                   ),
                   const SizedBox(height: 12),
 
-                  // Nút Quên mật khẩu đã gắn Link
+                  // Quên mật khẩu
                   Align(
                     alignment: Alignment.centerRight,
                     child: TextButton(
@@ -223,13 +269,13 @@ class _LoginScreenState extends State<LoginScreen> {
                   ),
                   const SizedBox(height: 24),
 
-                  // Nút Đăng nhập phong cách đen
+                  // Nút Đăng nhập
                   SizedBox(
                     height: 55,
                     child: ElevatedButton(
                       onPressed: _isLoading ? null : _handleLogin,
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.black, // Đổi màu
+                        backgroundColor: Colors.black,
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(12),
                         ),
@@ -257,7 +303,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   ),
                   const SizedBox(height: 24),
 
-                  // Nút Đăng ký ngay đã gắn Link
+                  // Đăng ký ngay
                   Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [

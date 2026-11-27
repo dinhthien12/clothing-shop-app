@@ -1,45 +1,120 @@
+import 'dart:async';
+
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
-/// Quản lý trạng thái xác thực người dùng trong toàn bộ app.
-/// Đăng ký ở gốc app bằng ChangeNotifierProvider (xem main.dart).
 class AuthProvider extends ChangeNotifier {
-  String? _userEmail;
-  String? _userName;
-  bool _isLoggedIn = false;
+  final FirebaseAuth _auth = FirebaseAuth.instance;
+  final FirebaseFirestore _firestore = FirebaseFirestore.instance;
 
-  bool get isLoggedIn => _isLoggedIn;
-  String? get userEmail => _userEmail;
-  String? get userName => _userName;
+  User? _user;
+  StreamSubscription<User?>? _authSubscription;
 
-  /// Đăng nhập bằng email/mật khẩu.
-  /// Ném Exception nếu đăng nhập thất bại để UI có thể bắt lỗi.
-  Future<void> login(String email, String password) async {
-    // TODO: Thay bằng lời gọi API xác thực thật.
-    await Future.delayed(const Duration(seconds: 2));
+  User? get user => _user;
+  String? get uid => _user?.uid;
+  bool get isLoggedIn => _user != null;
+  String? get userEmail => _user?.email;
+  String? get userName =>
+      _user?.displayName ?? _user?.email?.split('@').first;
+  bool get isEmailVerified => _user?.emailVerified ?? false;
 
-    // Giả lập kiểm tra đơn giản, thay bằng logic thật sau này.
-    if (email.isEmpty || password.isEmpty) {
-      throw Exception("Email hoặc mật khẩu không hợp lệ");
+  AuthProvider() {
+    _authSubscription = _auth.authStateChanges().listen((User? user) {
+      _user = user;
+      notifyListeners();
+    });
+  }
+
+  // Gọi lúc app khởi động để kiểm tra tài khoản có còn tồn tại
+  // trên Firebase hay không (phòng trường hợp bị xóa từ Console)
+  Future<void> validateCurrentSession() async {
+    final currentUser = _auth.currentUser;
+    if (currentUser == null) return;
+
+    try {
+      await currentUser.reload();
+      _user = _auth.currentUser;
+      notifyListeners();
+    } on FirebaseAuthException catch (e) {
+      if (e.code == 'user-not-found' || e.code == 'user-disabled') {
+        await _auth.signOut();
+        _user = null;
+        notifyListeners();
+      }
+    } catch (_) {
+
     }
+  }
 
-    _userEmail = email;
-    // Tạm lấy phần trước dấu @ làm tên hiển thị.
-    // Khi có API thật, thay bằng tên trả về từ server.
-    _userName = email.split('@').first;
-    _isLoggedIn = true;
+  Future<void> login(String email, String password) async {
+    await _auth.signInWithEmailAndPassword(
+      email: email,
+      password: password,
+    );
+  }
+
+  Future<void> register(
+      String email,
+      String password,
+      String name,
+      ) async {
+    final credential = await _auth.createUserWithEmailAndPassword(
+      email: email,
+      password: password,
+    );
+
+    final newUser = credential.user;
+    if (newUser == null) return;
+
+    await newUser.updateDisplayName(name);
+
+    await _firestore.collection("users").doc(newUser.uid).set({
+      "name": name,
+      "email": email,
+      "createdAt": FieldValue.serverTimestamp(),
+    });
+
+    await newUser.reload();
+
+    _user = _auth.currentUser;
     notifyListeners();
   }
 
-  /// Cho phép cập nhật tên hiển thị sau này (vd. từ màn hình Chỉnh sửa hồ sơ).
-  void updateUserName(String name) {
-    _userName = name;
+  Future<void> updateUserName(String name) async {
+    final currentUser = _auth.currentUser;
+    if (currentUser == null) return;
+
+    await currentUser.updateDisplayName(name);
+
+    await _firestore.collection("users").doc(currentUser.uid).set(
+      {"name": name},
+      SetOptions(merge: true),
+    );
+
+    await currentUser.reload();
+
+    _user = _auth.currentUser;
     notifyListeners();
   }
 
-  void logout() {
-    _userEmail = null;
-    _userName = null;
-    _isLoggedIn = false;
-    notifyListeners();
+  Future<void> sendEmailVerification() async {
+    await _auth.currentUser?.sendEmailVerification();
+  }
+
+  Future<void> forgotPassword(String email) async {
+    await _auth.sendPasswordResetEmail(
+      email: email.trim(),
+    );
+  }
+
+  Future<void> logout() async {
+    await _auth.signOut();
+  }
+
+  @override
+  void dispose() {
+    _authSubscription?.cancel();
+    super.dispose();
   }
 }

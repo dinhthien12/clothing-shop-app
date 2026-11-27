@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
-import '../../widgets/home/home_appbar.dart';
-import '../../widgets/home/home_body.dart';
-import '../../widgets/home/home_bottom_nav.dart';
+import 'widgets/home_appbar.dart';
+import 'widgets/home_body.dart';
+import 'widgets/home_bottom_nav.dart';
 
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});

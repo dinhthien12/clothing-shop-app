@@ -1,4 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import 'package:firebase_auth/firebase_auth.dart' as firebase_auth;
+import '../../providers/auth_provider.dart';
+import '../login/login_screen.dart';
+import '../../utils/validators.dart';
 
 class RegisterScreen extends StatefulWidget {
   const RegisterScreen({super.key});
@@ -16,9 +21,15 @@ class _RegisterScreenState extends State<RegisterScreen> {
   final TextEditingController _confirmPasswordController =
   TextEditingController();
 
+  final FocusNode _nameFocus = FocusNode();
+  final FocusNode _emailFocus = FocusNode();
+  final FocusNode _passwordFocus = FocusNode();
+  final FocusNode _confirmFocus = FocusNode();
+
   bool _isObscure = true;
   bool _isConfirmObscure = true;
   bool _isLoading = false;
+  bool _agreedToTerms = false;
 
   @override
   void dispose() {
@@ -26,30 +37,92 @@ class _RegisterScreenState extends State<RegisterScreen> {
     _emailController.dispose();
     _passwordController.dispose();
     _confirmPasswordController.dispose();
+    _nameFocus.dispose();
+    _emailFocus.dispose();
+    _passwordFocus.dispose();
+    _confirmFocus.dispose();
     super.dispose();
   }
 
   Future<void> _handleRegister() async {
-    if (_formKey.currentState!.validate()) {
-      FocusScope.of(context).unfocus();
-      setState(() => _isLoading = true);
+    if (!_formKey.currentState!.validate()) return;
 
-      // Giả lập thời gian xử lý đăng ký API
-      await Future.delayed(const Duration(seconds: 2));
+    if (!_agreedToTerms) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Vui lòng đồng ý với Điều khoản sử dụng'),
+          backgroundColor: Colors.red,
+        ),
+      );
+      return;
+    }
+
+    FocusScope.of(context).unfocus();
+
+    setState(() {
+      _isLoading = true;
+    });
+
+    try {
+      await context.read<AuthProvider>().register(
+        _emailController.text.trim(),
+        _passwordController.text.trim(),
+        _nameController.text.trim(),
+      );
 
       if (!mounted) return;
-      setState(() => _isLoading = false);
 
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Đăng ký tài khoản thành công!'),
-          backgroundColor: Colors.black, // Tone đen đồng bộ
-          duration: Duration(seconds: 2),
+          content: Text('Đăng ký thành công!'),
+          backgroundColor: Colors.black,
         ),
       );
 
-      // Đăng ký xong tự động lùi về trang Đăng nhập
       Navigator.pop(context);
+    } on firebase_auth.FirebaseAuthException catch (e) {
+      if (!mounted) return;
+
+      String message;
+
+      switch (e.code) {
+        case 'email-already-in-use':
+          message = 'Email đã được sử dụng';
+          break;
+        case 'invalid-email':
+          message = 'Email không hợp lệ';
+          break;
+        case 'weak-password':
+          message = 'Mật khẩu quá yếu';
+          break;
+        case 'network-request-failed':
+          message = 'Không có kết nối Internet';
+          break;
+        default:
+          message = e.message ?? 'Đăng ký thất bại';
+      }
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(message),
+          backgroundColor: Colors.red,
+        ),
+      );
+    } catch (_) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Có lỗi xảy ra, vui lòng thử lại'),
+          backgroundColor: Colors.red,
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+        });
+      }
     }
   }
 
@@ -74,6 +147,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
             ),
             child: Form(
               key: _formKey,
+              autovalidateMode: AutovalidateMode.onUserInteraction,
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -103,6 +177,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   // Họ và Tên
                   TextFormField(
                     controller: _nameController,
+                    focusNode: _nameFocus,
+                    textInputAction: TextInputAction.next,
+                    onFieldSubmitted: (_) =>
+                        FocusScope.of(context).requestFocus(_emailFocus),
                     cursorColor: Colors.black,
                     decoration: InputDecoration(
                       labelText: 'Họ và Tên',
@@ -122,14 +200,18 @@ class _RegisterScreenState extends State<RegisterScreen> {
                         borderRadius: BorderRadius.circular(12),
                       ),
                     ),
-                    validator: (value) =>
-                    value!.trim().isEmpty ? 'Vui lòng nhập họ tên' : null,
+                    // Họ và Tên
+                    validator: (value) => Validators.requiredText(value, message: "Vui lòng nhập họ tên"),
                   ),
                   const SizedBox(height: 20),
 
                   // Email
                   TextFormField(
                     controller: _emailController,
+                    focusNode: _emailFocus,
+                    textInputAction: TextInputAction.next,
+                    onFieldSubmitted: (_) =>
+                        FocusScope.of(context).requestFocus(_passwordFocus),
                     keyboardType: TextInputType.emailAddress,
                     cursorColor: Colors.black,
                     decoration: InputDecoration(
@@ -150,21 +232,18 @@ class _RegisterScreenState extends State<RegisterScreen> {
                         borderRadius: BorderRadius.circular(12),
                       ),
                     ),
-                    validator: (value) {
-                      if (value == null || value.isEmpty)
-                        return 'Vui lòng nhập email';
-                      if (!RegExp(
-                        r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$',
-                      ).hasMatch(value))
-                        return 'Email không hợp lệ';
-                      return null;
-                    },
+                    // Email
+                    validator: Validators.email,
                   ),
                   const SizedBox(height: 20),
 
                   // Mật khẩu
                   TextFormField(
                     controller: _passwordController,
+                    focusNode: _passwordFocus,
+                    textInputAction: TextInputAction.next,
+                    onFieldSubmitted: (_) =>
+                        FocusScope.of(context).requestFocus(_confirmFocus),
                     obscureText: _isObscure,
                     cursorColor: Colors.black,
                     decoration: InputDecoration(
@@ -182,6 +261,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
                         onPressed: () =>
                             setState(() => _isObscure = !_isObscure),
                       ),
+                      helperText: 'Tối thiểu 8 ký tự, gồm cả chữ và số',
+                      helperMaxLines: 2,
                       focusedBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(12),
                         borderSide: const BorderSide(
@@ -193,15 +274,19 @@ class _RegisterScreenState extends State<RegisterScreen> {
                         borderRadius: BorderRadius.circular(12),
                       ),
                     ),
-                    validator: (value) => (value == null || value.length < 6)
-                        ? 'Mật khẩu từ 6 ký tự'
-                        : null,
+                    // Mật khẩu
+
+                    validator: Validators.passwordStrong,
+
                   ),
                   const SizedBox(height: 20),
 
                   // Xác nhận Mật khẩu
                   TextFormField(
                     controller: _confirmPasswordController,
+                    focusNode: _confirmFocus,
+                    textInputAction: TextInputAction.done,
+                    onFieldSubmitted: (_) => _handleRegister(),
                     obscureText: _isConfirmObscure,
                     cursorColor: Colors.black,
                     decoration: InputDecoration(
@@ -233,15 +318,36 @@ class _RegisterScreenState extends State<RegisterScreen> {
                         borderRadius: BorderRadius.circular(12),
                       ),
                     ),
-                    validator: (value) {
-                      if (value == null || value.isEmpty)
-                        return 'Vui lòng xác nhận mật khẩu';
-                      if (value != _passwordController.text)
-                        return 'Mật khẩu không khớp';
-                      return null;
-                    },
+                    validator: (value) => Validators.confirmPassword(value, _passwordController.text),
+
                   ),
-                  const SizedBox(height: 35),
+                  const SizedBox(height: 16),
+
+                  // Đồng ý điều khoản
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      SizedBox(
+                        width: 24,
+                        height: 24,
+                        child: Checkbox(
+                          value: _agreedToTerms,
+                          activeColor: Colors.black,
+                          onChanged: (value) {
+                            setState(() => _agreedToTerms = value ?? false);
+                          },
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      const Expanded(
+                        child: Text(
+                          'Tôi đồng ý với Điều khoản sử dụng và Chính sách bảo mật',
+                          style: TextStyle(fontSize: 13, color: Colors.grey),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 20),
 
                   // Nút Đăng ký
                   SizedBox(
@@ -274,6 +380,35 @@ class _RegisterScreenState extends State<RegisterScreen> {
                         ),
                       ),
                     ),
+                  ),
+                  const SizedBox(height: 16),
+
+                  // Đã có tài khoản
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      const Text(
+                        'Đã có tài khoản? ',
+                        style: TextStyle(color: Colors.grey),
+                      ),
+                      GestureDetector(
+                        onTap: () {
+                          Navigator.pushReplacement(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => const LoginScreen(),
+                            ),
+                          );
+                        },
+                        child: const Text(
+                          'Đăng nhập',
+                          style: TextStyle(
+                            color: Colors.black,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),

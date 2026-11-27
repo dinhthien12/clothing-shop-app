@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import '../../screens/cart/cart_screen.dart';
-import '../../screens/search/search_screen.dart';
+import '../../cart/cart_screen.dart';
+import '../../search/search_screen.dart';
 
 class HomeAppBar extends StatelessWidget implements PreferredSizeWidget {
   const HomeAppBar({super.key});

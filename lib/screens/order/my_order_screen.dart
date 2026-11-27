@@ -1,10 +1,31 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../../providers/auth_provider.dart';
 import '../../providers/order_provider.dart';
+import '../../utils/formatter.dart';
 
+import '../../models/order_status.dart';
+import 'order_detail_screen.dart';
 // --- Màn hình danh sách đơn hàng ---
-class MyOrdersScreen extends StatelessWidget {
+class MyOrdersScreen extends StatefulWidget {
   const MyOrdersScreen({super.key});
+
+  @override
+  State<MyOrdersScreen> createState() => _MyOrdersScreenState();
+}
+
+class _MyOrdersScreenState extends State<MyOrdersScreen> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _loadOrders());
+  }
+
+  Future<void> _loadOrders() async {
+    final uid = context.read<AuthProvider>().uid;
+    if (uid == null) return;
+    await context.read<OrderProvider>().loadOrders(uid);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -19,150 +40,127 @@ class MyOrdersScreen extends StatelessWidget {
         elevation: 0,
         iconTheme: const IconThemeData(color: Colors.black),
       ),
-      body: Consumer<OrderProvider>(
-        builder: (context, orderData, child) {
-          if (orderData.orders.isEmpty) {
-            return const Center(
-              child: Text(
-                "Chưa có đơn hàng nào!",
-                style: TextStyle(color: Colors.grey),
-              ),
-            );
-          }
-          return ListView.builder(
-            padding: const EdgeInsets.symmetric(vertical: 10),
-            itemCount: orderData.orders.length,
-            itemBuilder: (context, index) {
-              final order = orderData.orders[index];
-              return Card(
-                elevation: 0.5,
-                margin: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: ListTile(
-                  contentPadding: const EdgeInsets.all(16),
-                  title: Text(
-                    "Mã đơn: ${order.orderId}",
-                    style: const TextStyle(fontWeight: FontWeight.bold),
-                  ),
-                  subtitle: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const SizedBox(height: 5),
-                      Text("Tổng tiền: ${order.totalAmount.toInt()} đ"),
-                      Text(
-                        "Trạng thái: ${order.status}",
-                        style: TextStyle(
-                          color: order.status == "Đã giao"
-                              ? Colors.green
-                              : Colors.orange,
-                        ),
-                      ),
-                    ],
-                  ),
-                  trailing: const Icon(Icons.arrow_forward_ios, size: 16),
-                  onTap: () {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (context) => OrderDetailScreen(order: order),
-                      ),
-                    );
-                  },
-                ),
-              );
-            },
-          );
-        },
-      ),
-    );
-  }
-}
+      body: RefreshIndicator(
+        onRefresh: _loadOrders,
+        child: Consumer<OrderProvider>(
+          builder: (context, orderData, child) {
+            if (orderData.isLoading && orderData.orders.isEmpty) {
+              return const Center(child: CircularProgressIndicator());
+            }
 
-// --- Màn hình chi tiết theo dõi đơn hàng ---
-class OrderDetailScreen extends StatelessWidget {
-  final OrderItem order;
-
-  const OrderDetailScreen({super.key, required this.order});
-
-  @override
-  Widget build(BuildContext context) {
-    int currentStep = 0;
-    if (order.status == "Đang giao") currentStep = 1;
-    if (order.status == "Đã giao") currentStep = 2;
-
-    return Scaffold(
-      backgroundColor: Colors.white,
-      appBar: AppBar(
-        title: Text(
-          "Chi tiết ${order.orderId}",
-          style: const TextStyle(color: Colors.black),
-        ),
-        backgroundColor: Colors.white,
-        elevation: 0,
-        iconTheme: const IconThemeData(color: Colors.black),
-      ),
-      body: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(20),
-              width: double.infinity,
-              decoration: BoxDecoration(
-                color: Colors.blue.shade50,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Column(
-                children: [
-                  const Text(
-                    "Trạng thái hiện tại",
-                    style: TextStyle(fontSize: 14, color: Colors.grey),
-                  ),
-                  const SizedBox(height: 8),
-                  Chip(
-                    label: Text(
-                      order.status,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.bold,
-                      ),
+            if (orderData.orders.isEmpty) {
+              return ListView(
+                // Dùng ListView để RefreshIndicator vẫn kéo được khi danh sách rỗng
+                children: const [
+                  SizedBox(height: 200),
+                  Center(
+                    child: Text(
+                      "Chưa có đơn hàng nào!",
+                      style: TextStyle(color: Colors.grey),
                     ),
-                    backgroundColor: Colors.black,
                   ),
                 ],
-              ),
-            ),
-            const SizedBox(height: 20),
-            Expanded(
-              child: Theme(
-                data: ThemeData(canvasColor: Colors.transparent),
-                child: Stepper(
-                  currentStep: currentStep,
-                  controlsBuilder: (context, details) =>
-                  const SizedBox.shrink(), // Ẩn nút thừa
-                  steps: const [
-                    Step(
-                      title: Text("Đã xác nhận"),
-                      content: Text("Đơn hàng đã được shop tiếp nhận"),
-                      isActive: true,
+              );
+            }
+
+            return ListView.builder(
+              padding: const EdgeInsets.symmetric(vertical: 10),
+              itemCount: orderData.orders.length,
+              itemBuilder: (context, index) {
+                final order = orderData.orders[index];
+                return Card(
+                  elevation: 0.5,
+                  margin: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(12),
+                    onTap: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) => OrderDetailScreen(order: order),
+                        ),
+                      );
+                    },
+                    child: Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Text(
+                                "Mã đơn: ${order.orderId}",
+                                style: const TextStyle(fontWeight: FontWeight.bold),
+                              ),
+                              const Icon(Icons.arrow_forward_ios, size: 14),
+                            ],
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            "Ngày đặt: ${order.date.toString().substring(0, 10)}",
+                            style: const TextStyle(color: Colors.grey, fontSize: 13),
+                          ),
+                          const SizedBox(height: 8),
+                          // Ảnh preview các sản phẩm trong đơn
+                          if (order.items.isNotEmpty)
+                            SizedBox(
+                              height: 56,
+                              child: Row(
+                                children: order.items.take(4).map((item) {
+                                  final image = item["image"] as String? ?? '';
+                                  return Container(
+                                    width: 56,
+                                    height: 56,
+                                    margin: const EdgeInsets.only(right: 8),
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFFEFEFEF),
+                                      borderRadius: BorderRadius.circular(8),
+                                      image: image.isNotEmpty
+                                          ? DecorationImage(
+                                        image: AssetImage(image),
+                                        fit: BoxFit.cover,
+                                      )
+                                          : null,
+                                    ),
+                                    child: image.isEmpty
+                                        ? const Icon(Icons.image, color: Colors.grey, size: 20)
+                                        : null,
+                                  );
+                                }).toList(),
+                              ),
+                            ),
+                          const SizedBox(height: 10),
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Text(
+                                "Trạng thái: ${order.status.label}",
+                                style: TextStyle(
+                                  color: order.status.color,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              Text(
+                                "${formatCurrency(order.totalAmount)} đ",
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  color: Colors.redAccent,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
                     ),
-                    Step(
-                      title: Text("Đang giao"),
-                      content: Text("Đơn hàng đang trên đường tới bạn"),
-                      isActive: true,
-                    ),
-                    Step(
-                      title: Text("Đã giao"),
-                      content: Text("Đơn hàng đã hoàn thành"),
-                      isActive: true,
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ],
+                  ),
+                );
+              },
+            );
+          },
         ),
       ),
     );
